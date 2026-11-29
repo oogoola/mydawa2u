@@ -11,9 +11,7 @@ import {
   Menu,
   X,
   Phone,
-  ShieldCheck,
-  HelpCircle,
-  FileText
+  ShieldCheck
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -45,7 +43,7 @@ export default function Header({
           <div className="flex items-center space-x-2">
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-300 animate-pulse" />
             <span className="font-semibold text-[11px] sm:text-xs">
-              PPB Registered: Dawa To You · Reg No: PPB/ONLINE/2026[cite: 2]
+              PPB Registered: Dawa To You · Reg No: PPB/ONLINE/2026
             </span>
           </div>
           <div className="hidden md:flex items-center space-x-6 text-xs">
@@ -62,7 +60,7 @@ export default function Header({
       {/* Main Header Bar */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 sm:h-20 gap-2 sm:gap-4">
-          
+
           {/* Logo */}
           <Link href="/" className="flex items-center space-x-2 shrink-0">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#007838] flex items-center justify-center text-white font-black text-lg sm:text-xl shadow-md">
@@ -73,7 +71,7 @@ export default function Header({
                 Dawa<span className="text-[#007838]">2U</span>
               </span>
               <span className="block text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-widest -mt-1">
-                Healthcare Delivered[cite: 2]
+                Healthcare Delivered
               </span>
             </div>
           </Link>
@@ -81,6 +79,7 @@ export default function Header({
           {/* Desktop B2C / B2B Mode Toggle */}
           <div className="hidden lg:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
             <button
+              type="button"
               onClick={() => setAccountMode('b2c')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${
                 accountMode === 'b2c' ? 'bg-white text-[#002040] shadow-sm' : 'text-slate-600'
@@ -90,6 +89,7 @@ export default function Header({
               <span>Retail (B2C)</span>
             </button>
             <button
+              type="button"
               onClick={() => setAccountMode('b2b')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${
                 accountMode === 'b2b' ? 'bg-white text-[#002040] shadow-sm' : 'text-slate-600'
@@ -117,6 +117,7 @@ export default function Header({
           {/* Action Buttons */}
           <div className="flex items-center space-x-2 sm:space-x-3">
             <button
+              type="button"
               onClick={onOpenPrescription}
               className="bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[#007838] px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5"
             >
@@ -125,6 +126,7 @@ export default function Header({
             </button>
 
             <button
+              type="button"
               onClick={onOpenCart}
               aria-label="Open cart"
               className="relative p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
@@ -137,6 +139,7 @@ export default function Header({
 
             {/* Mobile Hamburger Toggle */}
             <button
+              type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="md:hidden p-2 rounded-xl bg-slate-100 text-slate-700"
               aria-label="Toggle Navigation Menu"
@@ -166,6 +169,7 @@ export default function Header({
         <div className="md:hidden bg-white border-t border-slate-200 px-4 pt-3 pb-6 space-y-4">
           <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold">
             <button
+              type="button"
               onClick={() => setAccountMode('b2c')}
               className={`flex-1 py-1.5 rounded-lg ${
                 accountMode === 'b2c' ? 'bg-white text-[#002040] shadow-sm' : 'text-slate-600'
@@ -174,6 +178,7 @@ export default function Header({
               Retail (B2C)
             </button>
             <button
+              type="button"
               onClick={() => setAccountMode('b2b')}
               className={`flex-1 py-1.5 rounded-lg ${
                 accountMode === 'b2b' ? 'bg-white text-[#002040] shadow-sm' : 'text-slate-600'
@@ -188,13 +193,13 @@ export default function Header({
               Catalogue Home
             </Link>
             <Link href="/about" className="block py-2 border-b border-slate-100 hover:text-[#007838]">
-              About Dawa2U[cite: 1]
+              About Dawa2U
             </Link>
             <Link href="/prescription-policy" className="block py-2 border-b border-slate-100 hover:text-[#007838]">
               Prescription Policy
             </Link>
             <Link href="/contact" className="block py-2 hover:text-[#007838]">
-              Contact Us & Support
+              Contact Us &amp; Support
             </Link>
           </nav>
         </div>

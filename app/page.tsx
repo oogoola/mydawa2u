@@ -15,20 +15,18 @@ import {
   Plus,
   Minus,
   Trash2,
-  Camera,
   CheckCircle2,
   Truck,
   Stethoscope,
   CreditCard,
   Smartphone,
   MessageCircle,
-  Clock,
   Pill
 } from 'lucide-react';
 import { getStoredDrugs, Drug as MedicineProduct } from '@/lib/storage';
 
 /* ------------------------------------------------------------------ */
-/* Types                                                             */
+/* Types                                                              */
 /* ------------------------------------------------------------------ */
 interface CartItem {
   product: MedicineProduct;
@@ -47,8 +45,8 @@ const CATEGORIES = [
   'Medical Devices & First Aid'
 ];
 
-const WHOLESALE_DISCOUNT = 0.15; 
-const DELIVERY_FEE_KSH = 250;    
+const WHOLESALE_DISCOUNT = 0.15;
+const DELIVERY_FEE_KSH = 250;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ACCEPTED_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 
@@ -217,7 +215,6 @@ export default function Home() {
   const rxEstimate = rxItems.reduce((s, i) => s + unitPrice(i.product) * i.quantity, 0);
   const deliveryFee = cart.length > 0 ? DELIVERY_FEE_KSH : 0;
 
-  /* ---------------------------------------------------------------- */
   return (
     <div className="bg-slate-50 text-slate-800 font-sans antialiased flex flex-col min-h-screen">
 
@@ -281,7 +278,7 @@ export default function Home() {
               <button onClick={() => openPrescriptionModal(null)} className="bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[#007838] px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
                 <UploadCloud className="w-4 h-4" /> <span className="hidden sm:inline">Upload Script</span>
               </button>
-              <button onClick={() => setIsCartOpen(true)} aria-label="Open cart" className="relative p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+              <button onClick={() => { setOrderPlaced(false); setIsCartOpen(true); }} aria-label="Open cart" className="relative p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
                 <ShoppingCart className="w-5 h-5" />
                 <span className="absolute -top-1 -right-1 bg-[#007838] text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center">{cartCount}</span>
               </button>
@@ -357,7 +354,6 @@ export default function Home() {
               </p>
             </div>
           ) : (
-            /* UPDATED: grid-cols-2 for mobile side-by-side layout */
             <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-5">
               {filteredProducts.map(product => (
                 <article key={product.id} className="bg-white rounded-xl sm:rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition flex flex-col overflow-hidden">
@@ -517,6 +513,255 @@ export default function Home() {
           <p className="mt-1 text-slate-400 text-[10px]">© 2026 Dawa To You. All rights reserved. Prescription medicines dispensed only after pharmacist verification.</p>
         </div>
       </footer>
+
+      {/* Cart Drawer */}
+      {isCartOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex justify-end">
+          <div className="bg-white w-full max-w-md h-full flex flex-col shadow-2xl">
+            <div className="p-5 border-b border-slate-200 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ShoppingCart className="w-5 h-5 text-[#007838]" />
+                <h2 className="font-black text-[#002040] text-lg">Your Basket ({cartCount})</h2>
+              </div>
+              <button
+                onClick={() => setIsCartOpen(false)}
+                aria-label="Close cart"
+                className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 flex-1 overflow-y-auto space-y-4">
+              {orderPlaced ? (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-6 text-center space-y-2">
+                  <CheckCircle2 className="w-10 h-10 text-[#007838] mx-auto" />
+                  <p className="font-black text-[#002040] text-base">Order Submitted!</p>
+                  <p className="text-xs text-slate-600">
+                    We have received your order via {paymentMethod === 'mpesa' ? 'M-Pesa' : 'Card'} and are preparing it for dispatch.
+                  </p>
+                  <button
+                    onClick={() => { setOrderPlaced(false); setIsCartOpen(false); }}
+                    className="mt-3 bg-[#007838] hover:bg-[#005828] text-white text-xs font-bold px-4 py-2 rounded-xl transition"
+                  >
+                    Back to Catalogue
+                  </button>
+                </div>
+              ) : cart.length === 0 ? (
+                <div className="text-center py-12 space-y-2">
+                  <ShoppingCart className="w-10 h-10 text-slate-300 mx-auto" />
+                  <p className="font-bold text-[#002040] text-sm">Your basket is empty</p>
+                  <p className="text-xs text-slate-500">Add medicines from the catalogue to get started.</p>
+                </div>
+              ) : (
+                <>
+                  {cart.map((item, idx) => (
+                    <div key={`${item.product.id}-${idx}`} className="border border-slate-200 rounded-xl p-3.5 flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <p className="font-bold text-[#002040] text-sm">{item.product.name}</p>
+                        <p className="text-xs text-slate-500">{formatKsh(unitPrice(item.product))} each</p>
+                        {item.pendingVerification && (
+                          <span className="inline-block bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            Pending Rx Verification
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => updateQuantity(item.product.id || '', -1)}
+                          aria-label="Decrease quantity"
+                          className="p-1 rounded-lg border border-slate-200 hover:bg-slate-100"
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="text-xs font-bold w-5 text-center">{item.quantity}</span>
+                        <button
+                          onClick={() => updateQuantity(item.product.id || '', 1)}
+                          aria-label="Increase quantity"
+                          className="p-1 rounded-lg border border-slate-200 hover:bg-slate-100"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => removeFromCart(item.product.id || '')}
+                          aria-label="Remove item"
+                          className="p-1 text-rose-600 hover:bg-rose-50 rounded-lg ml-1"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* Payment Method */}
+                  <div className="pt-2 space-y-2">
+                    <p className="text-xs font-bold text-slate-700">Payment Method</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod('mpesa')}
+                        className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+                          paymentMethod === 'mpesa' ? 'border-[#007838] bg-emerald-50 text-[#007838]' : 'border-slate-200 text-slate-600'
+                        }`}
+                      >
+                        <Smartphone className="w-4 h-4" /> M-Pesa
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod('card')}
+                        className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+                          paymentMethod === 'card' ? 'border-[#007838] bg-emerald-50 text-[#007838]' : 'border-slate-200 text-slate-600'
+                        }`}
+                      >
+                        <CreditCard className="w-4 h-4" /> Card
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {cart.length > 0 && !orderPlaced && (
+              <div className="p-5 border-t border-slate-200 bg-slate-50 space-y-3 text-xs">
+                <div className="flex justify-between text-slate-600">
+                  <span>OTC Subtotal</span>
+                  <span className="font-bold text-[#002040]">{formatKsh(otcSubtotal)}</span>
+                </div>
+                {rxItems.length > 0 && (
+                  <div className="flex justify-between text-amber-800">
+                    <span>Rx Items (Est. upon approval)</span>
+                    <span className="font-bold">{formatKsh(rxEstimate)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-slate-600">
+                  <span>Delivery Fee</span>
+                  <span className="font-bold text-[#002040]">{formatKsh(deliveryFee)}</span>
+                </div>
+                <div className="flex justify-between text-sm font-black text-[#002040] pt-2 border-t border-slate-200">
+                  <span>Total Due Now</span>
+                  <span>{formatKsh(otcSubtotal + deliveryFee)}</span>
+                </div>
+                <button
+                  onClick={handleCheckout}
+                  className="w-full bg-[#007838] hover:bg-[#005828] text-white font-bold py-3 rounded-xl text-sm transition shadow-md"
+                >
+                  Complete Order
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Prescription Upload Modal */}
+      {isPrescriptionModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <UploadCloud className="w-5 h-5 text-[#007838]" />
+                <h2 className="font-black text-[#002040] text-lg">Upload Prescription</h2>
+              </div>
+              <button
+                onClick={closePrescriptionModal}
+                aria-label="Close prescription modal"
+                className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {pendingRxProduct && !rxSubmitted && (
+              <p className="text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3">
+                <strong>{pendingRxProduct.name}</strong> requires a valid prescription before dispensing.
+              </p>
+            )}
+
+            {rxSubmitted ? (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5 text-center space-y-2">
+                <CheckCircle2 className="w-8 h-8 text-[#007838] mx-auto" />
+                <p className="font-bold text-[#002040] text-sm">Prescription Submitted</p>
+                <p className="text-xs text-slate-600">
+                  A pharmacist will verify your prescription shortly{pendingRxProduct ? ' and your item has been added to the basket as pending verification.' : '.'}
+                </p>
+                <button
+                  onClick={closePrescriptionModal}
+                  className="mt-2 bg-[#007838] hover:bg-[#005828] text-white text-xs font-bold px-4 py-2 rounded-xl"
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handlePrescriptionSubmit} className="space-y-3 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Patient Full Name *</label>
+                  <input
+                    required
+                    value={prescriptionForm.patientName}
+                    onChange={e => setPrescriptionForm({ ...prescriptionForm, patientName: e.target.value })}
+                    placeholder="e.g. Jane Doe"
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Phone Number *</label>
+                  <input
+                    required
+                    value={prescriptionForm.phone}
+                    onChange={e => setPrescriptionForm({ ...prescriptionForm, phone: e.target.value })}
+                    placeholder="e.g. 0712 345 678"
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Delivery Location *</label>
+                  <input
+                    required
+                    value={prescriptionForm.location}
+                    onChange={e => setPrescriptionForm({ ...prescriptionForm, location: e.target.value })}
+                    placeholder="e.g. Westlands, Nairobi"
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Prescription File (PDF, JPG, PNG · Max 10MB) *</label>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".pdf,image/jpeg,image/png"
+                    onChange={handleFileUpload}
+                    className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:font-bold file:bg-emerald-50 file:text-[#007838]"
+                  />
+                  {uploadedFile && (
+                    <p className="text-emerald-700 font-semibold mt-1">Selected: {uploadedFile.name}</p>
+                  )}
+                  {fileError && (
+                    <p className="text-rose-600 font-semibold mt-1">{fileError}</p>
+                  )}
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Notes for Pharmacist (Optional)</label>
+                  <textarea
+                    rows={2}
+                    value={prescriptionForm.instructions}
+                    onChange={e => setPrescriptionForm({ ...prescriptionForm, instructions: e.target.value })}
+                    placeholder="Any special instructions..."
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={!rxFormValid}
+                  className="w-full bg-[#007838] hover:bg-[#005828] disabled:bg-slate-300 text-white font-bold py-2.5 rounded-xl text-sm transition"
+                >
+                  Submit Prescription
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
 
     </div>
   );
