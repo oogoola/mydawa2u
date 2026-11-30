@@ -18,7 +18,7 @@ import {
   UploadCloud
 } from 'lucide-react';
 import { getStoredDrugs, Drug as MedicineProduct } from '@/lib/storage';
-import type { CartItem } from '@/app/page';
+import type { CartItem } from '@/lib/storage';
 
 const WHOLESALE_DISCOUNT = 0.15;
 const CART_STORAGE_KEY = 'dawa2u_cart_v1';
