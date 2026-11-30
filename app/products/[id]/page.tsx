@@ -1,7 +1,10 @@
+import { Suspense } from 'react';
 import ProductDetailClient from './ProductDetailClient';
 
-export const dynamic = 'force-dynamic';
-
 export default function ProductDetailPage() {
-  return <ProductDetailClient />;
+  return (
+    <Suspense fallback={<div className="p-6 text-sm">Loading product...</div>}>
+      <ProductDetailClient />
+    </Suspense>
+  );
 }
