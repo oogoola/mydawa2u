@@ -22,6 +22,7 @@ import type { CartItem } from '@/lib/storage';
 
 const WHOLESALE_DISCOUNT = 0.15;
 const CART_STORAGE_KEY = 'dawa2u_cart_v1';
+const CATALOGUE_CACHE_KEY = 'dawa2u_catalogue_v1';
 const formatKsh = (n: number) => `KSh ${Math.round(n).toLocaleString('en-KE')}`;
 
 export default function ProductDetailClient() {
@@ -36,17 +37,44 @@ export default function ProductDetailClient() {
   const [feedback, setFeedback] = useState('');
 
   useEffect(() => {
+    let cancelled = false;
+
+    // Show cached products instantly if we have them
+    try {
+      const cached = sessionStorage.getItem(CATALOGUE_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setCatalogue(parsed);
+          setLoading(false);
+        }
+      }
+    } catch {
+      // ignore cache read errors
+    }
+
+    // Refresh from Firebase in the background
     async function loadDrugs() {
       try {
         const drugs = await getStoredDrugs();
+        if (cancelled) return;
         setCatalogue(drugs);
+        try {
+          sessionStorage.setItem(CATALOGUE_CACHE_KEY, JSON.stringify(drugs));
+        } catch {
+          // ignore cache write errors
+        }
       } catch (err) {
         console.error('Failed to load products:', err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     loadDrugs();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -310,7 +338,6 @@ export default function ProductDetailClient() {
                 )}
               </div>
             </div>
-            
 
             <div className="pt-4 border-t border-slate-100 space-y-4">
               <div className="flex items-baseline justify-between">
