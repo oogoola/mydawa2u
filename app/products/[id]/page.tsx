@@ -20,6 +20,8 @@ import {
 import { getStoredDrugs, Drug as MedicineProduct } from '@/lib/storage';
 import type { CartItem } from '@/lib/storage';
 
+export const dynamic = 'force-dynamic';
+
 const WHOLESALE_DISCOUNT = 0.15;
 const CART_STORAGE_KEY = 'dawa2u_cart_v1';
 const formatKsh = (n: number) => `KSh ${Math.round(n).toLocaleString('en-KE')}`;
