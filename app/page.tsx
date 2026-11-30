@@ -51,6 +51,7 @@ const DELIVERY_FEE_KSH = 250;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ACCEPTED_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 const CART_STORAGE_KEY = 'dawa2u_cart_v1';
+const CATALOGUE_CACHE_KEY = 'dawa2u_catalogue_v1';
 
 const formatKsh = (n: number) => `KSh ${Math.round(n).toLocaleString('en-KE')}`;
 
@@ -59,6 +60,8 @@ const formatKsh = (n: number) => `KSh ${Math.round(n).toLocaleString('en-KE')}`;
 /* ------------------------------------------------------------------ */
 export default function Home() {
   const [catalogue, setCatalogue] = useState<MedicineProduct[]>([]);
+  const [loadingCatalogue, setLoadingCatalogue] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [accountMode, setAccountMode] = useState<'b2c' | 'b2b'>('b2c');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
@@ -83,17 +86,46 @@ export default function Home() {
   const [askForm, setAskForm] = useState({ name: '', phone: '', question: '' });
   const [askSent, setAskSent] = useState(false);
 
-  // Load inventory from Cloud Firestore on mount
+  // Load inventory: show cached products instantly, then refresh from Firestore
   useEffect(() => {
+    let cancelled = false;
+
+    try {
+      const cached = sessionStorage.getItem(CATALOGUE_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setCatalogue(parsed);
+          setLoadingCatalogue(false);
+        }
+      }
+    } catch {
+      // ignore cache read errors
+    }
+
     async function loadCatalogue() {
       try {
         const drugs = await getStoredDrugs();
+        if (cancelled) return;
         setCatalogue(drugs);
+        setLoadError(false);
+        try {
+          sessionStorage.setItem(CATALOGUE_CACHE_KEY, JSON.stringify(drugs));
+        } catch {
+          // ignore cache write errors
+        }
       } catch (error) {
         console.error('Failed to load catalogue from Firestore:', error);
+        if (!cancelled) setLoadError(true);
+      } finally {
+        if (!cancelled) setLoadingCatalogue(false);
       }
     }
     loadCatalogue();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Hydrate cart from localStorage
@@ -238,6 +270,9 @@ export default function Home() {
     [catalogue, searchQuery, activeCategory]
   );
 
+  const showSkeleton = loadingCatalogue && catalogue.length === 0;
+  const showLoadError = !loadingCatalogue && loadError && catalogue.length === 0;
+
   const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
   const otcItems = cart.filter(i => !i.pendingVerification);
   const rxItems = cart.filter(i => i.pendingVerification);
@@ -369,11 +404,49 @@ export default function Home() {
         <section className="lg:col-span-3">
           <div className="flex items-center justify-between mb-4 px-2 sm:px-0">
             <p className="text-sm text-slate-500">
-              Showing <span className="font-bold text-[#002040]">{filteredProducts.length}</span> product{filteredProducts.length !== 1 && 's'}
+              {showSkeleton ? (
+                'Loading products...'
+              ) : (
+                <>
+                  Showing <span className="font-bold text-[#002040]">{filteredProducts.length}</span> product{filteredProducts.length !== 1 && 's'}
+                </>
+              )}
             </p>
           </div>
 
-          {filteredProducts.length === 0 ? (
+          {showSkeleton ? (
+            <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-5">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="bg-white rounded-xl sm:rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-pulse"
+                >
+                  <div className="h-32 sm:h-44 bg-slate-100" />
+                  <div className="p-3 sm:p-4 space-y-2">
+                    <div className="h-2.5 w-1/3 bg-slate-100 rounded" />
+                    <div className="h-4 w-3/4 bg-slate-100 rounded" />
+                    <div className="h-3 w-1/2 bg-slate-100 rounded" />
+                    <div className="h-5 w-1/3 bg-slate-100 rounded mt-3" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : showLoadError ? (
+            <div className="bg-white border border-dashed border-rose-200 rounded-2xl p-10 text-center mx-2 sm:mx-0">
+              <AlertTriangle className="w-8 h-8 text-rose-400 mx-auto mb-3" />
+              <p className="font-bold text-[#002040]">Could not load medicines</p>
+              <p className="text-sm text-slate-500 mt-1">
+                Please check your connection and try again.
+              </p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-4 bg-[#007838] hover:bg-[#005828] text-white text-xs font-bold px-4 py-2 rounded-xl transition"
+              >
+                Retry
+              </button>
+            </div>
+          ) : filteredProducts.length === 0 ? (
             <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center mx-2 sm:mx-0">
               <Pill className="w-8 h-8 text-slate-300 mx-auto mb-3" />
               <p className="font-bold text-[#002040]">No medicines found</p>
