@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useRef, useState, useEffect } from 'react';
+import Link from 'next/link';
 import {
   ShieldCheck,
   Phone,
@@ -28,7 +29,7 @@ import { getStoredDrugs, Drug as MedicineProduct } from '@/lib/storage';
 /* ------------------------------------------------------------------ */
 /* Types                                                              */
 /* ------------------------------------------------------------------ */
-interface CartItem {
+export interface CartItem {
   product: MedicineProduct;
   quantity: number;
   pendingVerification: boolean;
@@ -49,6 +50,7 @@ const WHOLESALE_DISCOUNT = 0.15;
 const DELIVERY_FEE_KSH = 250;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ACCEPTED_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
+const CART_STORAGE_KEY = 'dawa2u_cart_v1';
 
 const formatKsh = (n: number) => `KSh ${Math.round(n).toLocaleString('en-KE')}`;
 
@@ -61,6 +63,7 @@ export default function Home() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartHydrated, setCartHydrated] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'mpesa' | 'card'>('mpesa');
   const [orderPlaced, setOrderPlaced] = useState(false);
@@ -87,11 +90,36 @@ export default function Home() {
         const drugs = await getStoredDrugs();
         setCatalogue(drugs);
       } catch (error) {
-        console.error("Failed to load catalogue from Firestore:", error);
+        console.error('Failed to load catalogue from Firestore:', error);
       }
     }
     loadCatalogue();
   }, []);
+
+  // Hydrate cart from localStorage
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(CART_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setCart(parsed);
+      }
+    } catch (error) {
+      console.error('Failed to read cart from localStorage:', error);
+    } finally {
+      setCartHydrated(true);
+    }
+  }, []);
+
+  // Persist cart changes to localStorage
+  useEffect(() => {
+    if (!cartHydrated) return;
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch (error) {
+      console.error('Failed to save cart to localStorage:', error);
+    }
+  }, [cart, cartHydrated]);
 
   /* ---------- pricing ---------- */
   const unitPrice = (p: MedicineProduct) =>
@@ -106,10 +134,12 @@ export default function Home() {
 
   const addToCartInternal = (product: MedicineProduct, pendingVerification: boolean) => {
     setCart(prev => {
-      const existing = prev.find(i => i.product.id === product.id);
+      const existing = prev.find(i => i.product.id === product.id && i.product.name === product.name);
       if (existing) {
         return prev.map(i =>
-          i.product.id === product.id ? { ...i, quantity: i.quantity + 1 } : i
+          i.product.id === product.id && i.product.name === product.name
+            ? { ...i, quantity: i.quantity + 1 }
+            : i
         );
       }
       return [...prev, { product, quantity: 1, pendingVerification }];
@@ -239,13 +269,13 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-20">
 
-            <div className="flex items-center space-x-3">
+            <Link href="/" className="flex items-center space-x-3">
               <div className="w-10 h-10 rounded-xl bg-[#007838] flex items-center justify-center text-white font-black text-xl shadow-md">D</div>
               <div>
                 <span className="text-2xl font-black tracking-tight text-[#002040]">Dawa<span className="text-[#007838]">2U</span></span>
                 <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest -mt-1">Healthcare Delivered</span>
               </div>
-            </div>
+            </Link>
 
             <div className="hidden md:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
               <button onClick={() => setAccountMode('b2c')} className={`px-4 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${accountMode === 'b2c' ? 'bg-white text-[#002040] shadow-sm' : 'text-slate-600'}`}>
@@ -272,9 +302,9 @@ export default function Home() {
             </div>
 
             <div className="flex items-center space-x-3">
-              <a href="/admin/add-drugs" className="text-xs font-bold text-slate-600 hover:text-[#007838] px-3 py-2 rounded-xl hover:bg-slate-100 transition hidden sm:inline-block">
+              <Link href="/admin/add-drugs" className="text-xs font-bold text-slate-600 hover:text-[#007838] px-3 py-2 rounded-xl hover:bg-slate-100 transition hidden sm:inline-block">
                 Admin Panel
-              </a>
+              </Link>
               <button onClick={() => openPrescriptionModal(null)} className="bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[#007838] px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
                 <UploadCloud className="w-4 h-4" /> <span className="hidden sm:inline">Upload Script</span>
               </button>
@@ -355,44 +385,50 @@ export default function Home() {
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-5">
-              {filteredProducts.map(product => (
-                <article key={product.id} className="bg-white rounded-xl sm:rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition flex flex-col overflow-hidden">
-                  <div className="h-32 sm:h-44 bg-emerald-50/60 flex items-center justify-center relative p-2 sm:p-4">
-                    <span className={`absolute top-2 left-2 sm:top-3 sm:left-3 text-[9px] sm:text-[10px] font-black px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full z-10 ${
-                      product.prescriptionRequired ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-[#007838]'
-                    }`}>
-                      {product.prescriptionRequired ? 'Rx REQ' : 'OTC'}
-                    </span>
+              {filteredProducts.map((product, index) => {
+                const productSlug = encodeURIComponent(product.id || String(index));
+                return (
+                  <article
+                    key={product.id || index}
+                    className="bg-white rounded-xl sm:rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-[#007838]/50 transition flex flex-col overflow-hidden"
+                  >
+                    <Link href={`/products/${productSlug}`} className="flex-1 flex flex-col">
+                      <div className="h-32 sm:h-44 bg-emerald-50/60 flex items-center justify-center relative p-2 sm:p-4">
+                        <span className={`absolute top-2 left-2 sm:top-3 sm:left-3 text-[9px] sm:text-[10px] font-black px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full z-10 ${
+                          product.prescriptionRequired ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-[#007838]'
+                        }`}>
+                          {product.prescriptionRequired ? 'Rx REQ' : 'OTC'}
+                        </span>
 
-                    {product.image ? (
-                      <img
-                        src={product.image}
-                        alt={product.name}
-                        className="max-h-full max-w-full object-contain"
-                      />
-                    ) : (
-                      <Pill className="w-10 h-10 sm:w-12 sm:h-12 text-[#007838]/60" />
-                    )}
-                  </div>
-
-                  <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between space-y-2 sm:space-y-4">
-                    <div className="space-y-0.5 sm:space-y-1">
-                      <p className="text-[9px] sm:text-[10px] uppercase tracking-wider font-bold text-slate-400 truncate">{product.category}</p>
-                      <h2 className="font-extrabold text-[#002040] text-sm sm:text-base line-clamp-1">{product.name}</h2>
-                      <p className="text-[11px] sm:text-xs text-slate-500 line-clamp-1">{product.activeIngredient}</p>
-                      <p className="text-[10px] sm:text-xs text-slate-400 truncate">
-                        {[product.strength, product.form, product.packSize].filter(Boolean).join(' · ')}
-                      </p>
-                    </div>
-
-                    {product.warningText && (
-                      <div className="hidden sm:flex gap-2 bg-amber-50 border border-amber-200 text-amber-900 text-[11px] rounded-lg p-2.5">
-                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600" />
-                        <span>{product.warningText}</span>
+                        {product.image ? (
+                          <img
+                            src={product.image}
+                            alt={product.name}
+                            className="max-h-full max-w-full object-contain"
+                          />
+                        ) : (
+                          <Pill className="w-10 h-10 sm:w-12 sm:h-12 text-[#007838]/60" />
+                        )}
                       </div>
-                    )}
 
-                    <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+                      <div className="p-3 sm:p-4 flex-1 space-y-0.5 sm:space-y-1">
+                        <p className="text-[9px] sm:text-[10px] uppercase tracking-wider font-bold text-slate-400 truncate">{product.category}</p>
+                        <h2 className="font-extrabold text-[#002040] text-sm sm:text-base line-clamp-1 hover:text-[#007838] transition">{product.name}</h2>
+                        <p className="text-[11px] sm:text-xs text-slate-500 line-clamp-1">{product.activeIngredient}</p>
+                        <p className="text-[10px] sm:text-xs text-slate-400 truncate">
+                          {[product.strength, product.form, product.packSize].filter(Boolean).join(' · ')}
+                        </p>
+
+                        {product.warningText && (
+                          <div className="hidden sm:flex gap-2 bg-amber-50 border border-amber-200 text-amber-900 text-[11px] rounded-lg p-2.5 mt-2">
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600" />
+                            <span>{product.warningText}</span>
+                          </div>
+                        )}
+                      </div>
+                    </Link>
+
+                    <div className="px-3 pb-3 sm:px-4 sm:pb-4 pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
                       <div>
                         <p className="text-sm sm:text-lg font-black text-[#002040]">{formatKsh(unitPrice(product))}</p>
                         {accountMode === 'b2b' && (
@@ -403,6 +439,7 @@ export default function Home() {
                         </p>
                       </div>
                       <button
+                        type="button"
                         onClick={() => handleAddToCart(product)}
                         disabled={!product.inStock}
                         className={`w-full sm:w-auto px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold transition shadow-sm ${
@@ -416,9 +453,9 @@ export default function Home() {
                         {product.prescriptionRequired ? 'Upload Rx' : 'Add to Cart'}
                       </button>
                     </div>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>

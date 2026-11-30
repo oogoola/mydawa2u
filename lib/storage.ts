@@ -14,9 +14,11 @@ export interface Drug {
   inStock: boolean;
   warningText?: string;
   image?: string;
+  manufacturer?: string;
+  usageDirections?: string;
+  storageInfo?: string;
 }
 
-// Default initial catalogue fallback
 const defaultDrugs: Drug[] = [
   {
     id: 'MED-001',
@@ -29,6 +31,9 @@ const defaultDrugs: Drug[] = [
     form: 'Tablets',
     packSize: '20 Tablets',
     inStock: true,
+    manufacturer: 'Haleon / GSK',
+    usageDirections: 'Follow pack instructions or pharmacist advice; do not exceed recommended daily dose.',
+    storageInfo: 'Store below 25°C in a dry place away from direct sunlight.'
   },
   {
     id: 'MED-002',
@@ -41,25 +46,24 @@ const defaultDrugs: Drug[] = [
     form: 'Capsules',
     packSize: '16 Capsules',
     inStock: true,
-    warningText: 'Prescription required. Complete full dosage.'
+    warningText: 'Prescription required. Complete full dosage.',
+    usageDirections: 'Take strictly as prescribed and complete the full course.',
+    storageInfo: 'Store in a cool, dry place below 25°C and keep out of reach of children.'
   }
 ];
 
-/**
- * Fetch all products from Cloud Firestore (with fallback if offline)
- */
 export async function getStoredDrugs(): Promise<Drug[]> {
   try {
     const q = query(collection(db, "products"));
     const querySnapshot = await getDocs(q);
-    
+
     if (querySnapshot.empty) {
       return defaultDrugs;
     }
 
     const drugs: Drug[] = [];
     querySnapshot.forEach((doc) => {
-      drugs.push({ id: doc.id, ...doc.data() } as Drug);
+      drugs.push({ ...(doc.data() as Drug), id: doc.id });
     });
     return drugs;
   } catch (error) {
@@ -68,17 +72,12 @@ export async function getStoredDrugs(): Promise<Drug[]> {
   }
 }
 
-/**
- * Save a new drug directly to Cloud Firestore 'products' collection
- */
 export async function saveNewDrug(newDrug: Drug): Promise<void> {
   try {
-    // This automatically creates the "products" collection in Firestore if it doesn't exist
     await addDoc(collection(db, "products"), {
       ...newDrug,
       createdAt: new Date().toISOString()
     });
-    console.log("Product successfully saved to Firestore!");
   } catch (error) {
     console.error("Error writing product to Firestore:", error);
     throw error;
