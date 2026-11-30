@@ -83,3 +83,8 @@ export async function saveNewDrug(newDrug: Drug): Promise<void> {
     throw error;
   }
 }
+export interface CartItem {
+  product: Drug;
+  quantity: number;
+  pendingVerification: boolean;
+}
