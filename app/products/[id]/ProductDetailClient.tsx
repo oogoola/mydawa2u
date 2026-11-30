@@ -310,6 +310,7 @@ export default function ProductDetailClient() {
                 )}
               </div>
             </div>
+            
 
             <div className="pt-4 border-t border-slate-100 space-y-4">
               <div className="flex items-baseline justify-between">
